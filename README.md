@@ -13,7 +13,7 @@ Bu depo doğrudan statik olarak yayımlanabilir; derleme gerektirmez.
 
 ## Ortak oda
 
-Ön yüz GitHub Pages'ten çalışır. Ayrı cihazlardan oynama işlemleri, mevcut https://berre-ve-ben-oyun-kosesi.leanamber34.chatgpt.site/api/room servisinde senkronize edilir. ChatGPT hesabı gerekmez. Hizmet kapatılırsa aynı cihazda oyun çalışmaya devam eder; çevrimiçi oda için yeni bir sunucu gerekir.
+Ön yüz GitHub Pages'ten çalışır. Ayrı cihazlardan oynama işlemleri, çevrimiçi oda servisi üzerinden senkronize edilir. Hizmet kapatılırsa aynı cihazda oyun çalışmaya devam eder; çevrimiçi oda için yeni bir sunucu gerekir.
 
 ## Geliştirme
 
