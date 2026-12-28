@@ -1,9 +1,11 @@
 export type Game = "sudoku"|"puzzle";
 export type Level = "easy"|"medium"|"hard";
 export type Player = "hamza"|"berre";
+export type PuzzleImage = "coast"|"lily-garden"|"alpine";
+export function normalizePuzzleImage(value:unknown):PuzzleImage{return value==="lily-garden"||value==="alpine"?value:"coast"}
 export type Core = { board:number[]; owners:(Player|null)[]; notes:number[][]; moves:Record<Player,number>; hints:number; turn:Player; finished:number|null };
-export type State = Core & { game:Game; level:Level; solution:number[]; givens:number[]; size:number; started:number; id:string; history:Core[] };
-export type Action = {type:"new";game:Game;level:Level} | {type:"value";index:number;value:number;actor:Player;note?:boolean} | {type:"swap";a:number;b:number;actor:Player} | {type:"hint";index?:number;actor:Player} | {type:"undo"} | {type:"reset"};
+export type State = Core & { game:Game; level:Level; puzzleImage?:PuzzleImage; solution:number[]; givens:number[]; size:number; started:number; id:string; history:Core[] };
+export type Action = {type:"new";game:Game;level:Level;puzzleImage?:PuzzleImage} | {type:"value";index:number;value:number;actor:Player;note?:boolean} | {type:"swap";a:number;b:number;actor:Player} | {type:"hint";index?:number;actor:Player} | {type:"undo"} | {type:"reset"};
 export const levels = {easy:"Kolay",medium:"Orta",hard:"Zor"};
 const other=(p:Player):Player=>p==="hamza"?"berre":"hamza";
 function rng(seed:number){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
@@ -35,21 +37,21 @@ function sudoku(seed:number,level:Level){
   }
   return {solution,givens};
 }
-export function newGame(game:Game="sudoku",level:Level="easy",seed=Date.now()):State{
+export function newGame(game:Game="sudoku",level:Level="easy",seed=Date.now(),picture:PuzzleImage="coast"):State{
   const size=game==="sudoku"?9:({easy:3,medium:4,hard:5}[level]);
   const length=size*size;
   const generated=game==="sudoku"?sudoku(seed,level):{solution:Array.from({length},(_,i)=>i),givens:[]};
   let board=game==="sudoku"?[...generated.givens]:shuffle(generated.solution,rng(seed));
   if(game==="puzzle"&&board.every((v,i)=>v===i))[board[0],board[1]]=[board[1],board[0]];
-  return {game,level,size,...generated,board,owners:Array(length).fill(null),notes:Array.from({length},()=>[]),moves:{hamza:0,berre:0},hints:3,turn:"hamza",started:seed,finished:null,id:seed.toString(36),history:[]};
+  return {game,level,size,puzzleImage:normalizePuzzleImage(picture),...generated,board,owners:Array(length).fill(null),notes:Array.from({length},()=>[]),moves:{hamza:0,berre:0},hints:3,turn:"hamza",started:seed,finished:null,id:seed.toString(36),history:[]};
 }
 function core(s:State):Core{return {board:s.board,owners:s.owners,notes:s.notes,moves:s.moves,hints:s.hints,turn:s.turn,finished:s.finished}}
 export function reduceGame(s:State,a:Action):State{
   if(a.type==="new"){
     if(!["sudoku","puzzle"].includes(a.game)||!["easy","medium","hard"].includes(a.level))return s;
-    return newGame(a.game,a.level)
+    return newGame(a.game,a.level,Date.now(),normalizePuzzleImage(a.puzzleImage??s.puzzleImage))
   }
-  if(a.type==="reset")return newGame(s.game,s.level);
+  if(a.type==="reset")return newGame(s.game,s.level,Date.now(),normalizePuzzleImage(s.puzzleImage));
   if(a.type==="undo"){if(!s.history.length)return s;return {...s,...s.history[s.history.length-1],history:s.history.slice(0,-1)}}
   if(s.finished||!("actor" in a)||!["hamza","berre"].includes(a.actor))return s;
   const actor=a.actor, b=[...s.board],o=[...s.owners],n=s.notes.map(x=>[...x]);

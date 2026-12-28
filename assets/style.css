@@ -46,3 +46,31 @@ footer{color:#a090a2}
 .formula-strip{overflow-x:auto;grid-template-columns:repeat(5,minmax(154px,1fr));scrollbar-width:thin}
 @media(min-width:801px){.formula-strip{grid-template-columns:minmax(170px,1.15fr) minmax(145px,.9fr) minmax(185px,1.17fr) minmax(180px,1.17fr) minmax(145px,.9fr)}}
 @media(max-width:520px){.formula-strip{grid-template-columns:repeat(5,minmax(142px,1fr))}}
+
+/* Fixed square puzzle tracks: all pieces remain inside the board on small screens. */
+.play-layout,.game-card,.board-area{min-width:0}
+.board-area{width:100%;max-width:465px}
+.puzzle-board{width:100%;height:auto;aspect-ratio:1/1;min-width:0;min-height:0;box-sizing:border-box;grid-auto-flow:row;align-items:stretch;justify-items:stretch}
+.puzzle-board .tile{display:block;min-width:0;min-height:0;width:100%;height:100%;aspect-ratio:auto;box-sizing:border-box;touch-action:manipulation;overflow:hidden;background-clip:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+.puzzle-board .tile img{max-width:100%;height:auto}
+.picture-picker{max-width:465px;width:100%;margin:0 auto 14px}
+.picture-picker-label{font-size:13px;font-weight:700;color:#76667b;margin-bottom:8px}
+.picture-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.picture-option{min-width:0;border:1.5px solid #ebe1e9;border-radius:12px;overflow:hidden;background:#fffdfd;display:flex;flex-direction:column;text-align:left;padding:4px;gap:0;color:#7b6a83}
+.picture-option:hover{border-color:#c9b6dc;background:#fbf7fd}
+.picture-selected{border-color:#af96ce;background:#f6f0fc;color:#8b6eac;box-shadow:0 3px 10px #ac94c21c}
+.picture-thumb{display:block;position:relative;aspect-ratio:2/1;overflow:hidden;border-radius:8px;width:100%}
+.picture-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.picture-option-label{font-size:12px;font-weight:700;line-height:1.35;padding:6px 3px 3px}
+.picture-check{position:absolute;right:5px;bottom:5px;background:#a288bf;color:white;width:21px;height:21px;display:grid;place-items:center;border-radius:50%;box-shadow:0 2px 7px #55406945}
+.completion-celebration{position:fixed;inset:0;z-index:60;overflow:hidden;pointer-events:none}
+.celebration-lily,.celebration-confetti{position:absolute;top:-115px;opacity:0;animation:completion-fall 4s cubic-bezier(.17,.35,.55,.96) forwards;will-change:transform,opacity}
+.celebration-lily img{width:100%;height:auto;display:block;filter:drop-shadow(0 3px 7px #8c699b38)}
+.celebration-confetti{border-radius:2px;box-shadow:0 1px 3px #72517b15}
+.celebration-confetti.round{border-radius:50%}
+@keyframes completion-fall{0%{transform:translate3d(0,-35px,0) rotate(var(--start));opacity:0}10%{opacity:1}82%{opacity:.96}100%{transform:translate3d(var(--fly),calc(100dvh + 180px),0) rotate(var(--spin));opacity:0}}
+.win-banner{animation:completion-banner .65s cubic-bezier(.18,.75,.23,1.05) both}
+@keyframes completion-banner{from{transform:translateY(10px) scale(.95);opacity:0}to{transform:translateY(0) scale(1);opacity:1}}
+@media(max-width:800px){.play-layout{grid-template-columns:minmax(0,1fr)}.game-card{width:100%}.puzzle-board{gap:3px;padding:3px}.picture-picker{margin-bottom:12px}}
+@media(max-width:520px){.picture-options{gap:6px}.picture-option{padding:3px;border-radius:9px}.picture-thumb{border-radius:6px;aspect-ratio:2.1/1}.picture-option-label{font-size:11px;padding:5px 3px 2px}.picture-check{width:18px;height:18px;right:3px;bottom:3px}.picture-check svg{width:12px}.puzzle-board{padding:2px;gap:2px;border-radius:10px}.tile-check{right:3px;bottom:3px;width:16px;height:16px}.tile-check svg{width:10px}.celebration-lily{max-width:62px}}
+@media(prefers-reduced-motion:reduce){.completion-celebration{display:none}.win-banner{animation:none}}

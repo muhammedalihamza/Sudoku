@@ -1,10 +1,14 @@
 
 import {useState,useEffect,useRef,useCallback} from "react";
 import {Grid3X3,Puzzle,Users,Clock,Lightbulb,Undo2,Eraser,Pencil,RotateCcw,Check,Copy,Link2,X,Image as ImageIcon,ChevronDown,Sparkles,Shuffle,Wifi,Play,House} from "lucide-react";
-import {newGame,reduceGame,conflicts,progress,goal,levels,type State,type Game,type Level,type Player,type Action} from "./game";
+import {newGame,reduceGame,conflicts,progress,goal,levels,normalizePuzzleImage,type PuzzleImage,type State,type Game,type Level,type Player,type Action} from "./game";
 
 const API="https://berre-ve-ben-oyun-kosesi.leanamber34.chatgpt.site/api/room";
-const PUZZLE="./assets/puzzle.webp";
+const puzzleChoices:{id:PuzzleImage;title:string;src:string;alt:string}[]=[
+ {id:"coast",title:"Sahil kafesi",src:"./assets/puzzle.webp",alt:"Deniz kenarındaki Akdeniz kafesi"},
+ {id:"lily-garden",title:"Lilyum bahçesi",src:"./assets/puzzle-lilies.webp",alt:"Lilyumların açtığı çiçek bahçesi"},
+ {id:"alpine",title:"Alp gölü",src:"./assets/puzzle-alpine.webp",alt:"Dağların arasındaki turkuaz göl"},
+];
 const initial=newGame("sudoku","easy",1727000000000);
 const playerName=(p:Player)=>p==="hamza"?"Hamza":"Berre";
 const localKey="berre-ben-v1";
@@ -77,6 +81,14 @@ function LilyRain(){
   return <div className="lily-rain" aria-hidden="true">{lilies.map(([x,size,duration,delay,rotation],i)=><span className="lily-drop" key={i} style={{left:x+"%",width:size+"px",animationDuration:duration+"s",animationDelay:delay+"s","--rotation":rotation+"deg","--drift":(i%2===0?1:-1)*(18+i*4)+"px"} as React.CSSProperties}><img src="./assets/lily.webp" alt="" draggable={false}/></span>)}</div>
 }
 
+const confettiColors=["#d993b2","#b19ad0","#e8c694","#8dbda7","#edafc3","#bad4d9"];
+function Celebration({stamp}:{stamp:string}){
+  return <div key={stamp} className="completion-celebration" aria-hidden="true">
+    {Array.from({length:42},(_,i)=><span className="celebration-lily" key={"flower"+i} style={{left:((i*37+11)%101)+"%",width:(30+(i*13)%53)+"px",animationDelay:((i%9)*.085)+"s",animationDuration:(3.3+(i%8)*.24)+"s","--fly":((i%2?1:-1)*(20+(i*17)%115))+"px","--spin":((i%2?1:-1)*(145+(i*31)%230))+"deg","--start":((i*53)%180-90)+"deg"} as React.CSSProperties}><img src="./assets/lily.webp" alt=""/></span>)}
+    {Array.from({length:64},(_,i)=><span className={"celebration-confetti "+(i%3===0?"round":"")} key={"confetti"+i} style={{left:((i*43+7)%101)+"%",background:confettiColors[i%confettiColors.length],width:(5+i%7)+"px",height:(8+i%10)+"px",animationDelay:((i%12)*.055)+"s",animationDuration:(2.8+(i%9)*.22)+"s","--fly":((i%2?1:-1)*(18+(i*13)%105))+"px","--spin":((i%2?1:-1)*(360+(i*31)%420))+"deg","--start":((i*37)%180-90)+"deg"} as React.CSSProperties}/>)}
+  </div>
+}
+
 export default function Home(){
   const [game,setGame]=useState<State>(initial);
   const [room,setRoom]=useState<Room|null>(null);
@@ -91,6 +103,11 @@ export default function Home(){
   const [online,setOnline]=useState(false);
   const [busy,setBusy]=useState(false);
   const [loaded,setLoaded]=useState(false);
+  const [celebration,setCelebration]=useState("");
+  const lastCompleted=useRef("");
+  const pictureId=normalizePuzzleImage(game.puzzleImage);
+  const picture=puzzleChoices.find(p=>p.id===pictureId)!;
+  const PUZZLE=picture.src;
   const gameRef=useRef(game),roomRef=useRef<Room|null>(null),busyRef=useRef(false),drag=useRef<number|null>(null),messageTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
   const active=room?room.actor:game.turn;
   const updateGame=(next:State)=>{gameRef.current=next;setGame(next)};
@@ -109,6 +126,15 @@ export default function Home(){
     const timer=setInterval(()=>setNow(Date.now()),1000);return ()=>clearInterval(timer)
   },[]);
   useEffect(()=>{if(loaded)localStorage.setItem(localKey,JSON.stringify({game,room}))},[game,room,loaded]);
+  useEffect(()=>{
+    if(!loaded||!game.finished){setCelebration("");return}
+    const stamp=game.id+"-"+game.finished;
+    if(lastCompleted.current===stamp)return;
+    lastCompleted.current=stamp;
+    setCelebration(stamp);
+    const timer=setTimeout(()=>setCelebration(""),6200);
+    return ()=>clearTimeout(timer)
+  },[loaded,game.id,game.finished]);
   useEffect(()=>{
     if(!room?.code){setOnline(false);return}
     let gone=false;
@@ -144,7 +170,7 @@ export default function Home(){
     }catch(e){toast(e instanceof Error?e.message:"Bağlantı koptu.");setOnline(false)}
     finally{busyRef.current=false;setBusy(false)}
   },[]);
-  const change=(g:Game,l:Level=game.level)=>{setSelected(null);setNotes(false);setMsg("");dispatch({type:"new",game:g,level:l})};
+  const change=(g:Game,l:Level=game.level,puzzleImage:PuzzleImage=pictureId)=>{setSelected(null);setNotes(false);setMsg("");dispatch({type:"new",game:g,level:l,puzzleImage})};
   const input=(v:number)=>{if(selected===null||game.game!=="sudoku"||game.givens[selected]||game.finished)return;dispatch({type:"value",index:selected,value:v,actor:active,note:v!==0&&notes})};
   const puzzleClick=(i:number)=>{if(game.finished)return;if(selected===null){setSelected(i);return}if(i===selected){setSelected(null);return}dispatch({type:"swap",a:selected,b:i,actor:active});setSelected(null)};
   useEffect(()=>{
@@ -168,7 +194,7 @@ export default function Home(){
     try{
       const cleaned=code.trim().toUpperCase();
       if(!create&&!/^[A-Z0-9]{8}$/.test(cleaned))throw Error("8 karakterli oda kodunu gir.");
-      const res=create?await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"create",game:game.game,level:game.level})}):await fetch(API+"?code="+encodeURIComponent(cleaned),{cache:"no-store"});
+      const res=create?await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"create",game:game.game,level:game.level,puzzleImage:pictureId})}):await fetch(API+"?code="+encodeURIComponent(cleaned),{cache:"no-store"});
       const data=await res.json() as Res;
       if(!res.ok)throw Error(data.error||"Odaya bağlanılamadı.");
       updateGame(data.state);updateRoom({code:data.code||cleaned,actor,version:data.version});setOnline(true);setSelected(null);setNotes(false);setModal(null);setCode("");toast(create?"Odanız hazır! Kodu Berre ile paylaş.":"Ortak oyun odasına katıldın.")
@@ -187,6 +213,7 @@ export default function Home(){
   const currentTitle=game.game==="sudoku"?"Sudoku":"Puzzle";
   return <div className="site">
     <LilyRain/>
+    {celebration&&<Celebration stamp={celebration}/>}
     <header className="topbar">
       <div className="mark"><div className="logo"><span className="brand-function">ƒ</span></div><div><b>Hamza ve Berre</b><span>Sudoku · Puzzle</span></div></div>
       <div className="header-right"><button className="room-btn" onClick={()=>{setModal("room");setErr("");setCode(room?.code||"")}}><Users size={18}/><span>{room?"Oda: "+room.code:"Birlikte oyna"}</span></button></div>
@@ -200,6 +227,10 @@ export default function Home(){
       <section className="play-layout">
         <div className="game-card">
           <div className="card-header"><div><h2>{currentTitle}</h2><span>{game.game==="sudoku"?"Her satır, sütun ve 3×3 kutuda 1–9.":"İki parçayı seçerek yerlerini değiştir."}</span></div><div className="timer"><Clock size={17}/>{formatTime(seconds)}</div></div>
+          {game.game==="puzzle"&&<section className="picture-picker" aria-label="Puzzle resmi seç">
+            <div className="picture-picker-label">Puzzle seç</div>
+            <div className="picture-options">{puzzleChoices.map(option=><button key={option.id} disabled={busy} aria-pressed={pictureId===option.id} className={"picture-option "+(pictureId===option.id?"picture-selected":"")} onClick={()=>pictureId!==option.id&&change("puzzle",game.level,option.id)}><span className="picture-thumb"><img src={option.src} alt=""/>{pictureId===option.id&&<span className="picture-check"><Check size={13}/></span>}</span><span className="picture-option-label">{option.title}</span></button>)}</div>
+          </section>}
           <div className="board-area">
             {game.game==="sudoku"?<div className="sudoku-board" role="grid" aria-label="Sudoku tahtası">
               {game.board.map((v,i)=>{
@@ -207,7 +238,7 @@ export default function Home(){
                 const same=selected!==null&&v!==0&&v===game.board[selected];
                 return <button key={i} role="gridcell" aria-label={`${Math.floor(i/9)+1}. satır ${i%9+1}. sütun ${v||"boş"}`} className={["cell",game.givens[i]?"given":"",game.owners[i]||"",related?"related":"",same?"same":"",selected===i?"selected":"",conflicts(game.board,i)?"conflict":"",(i%9===2||i%9===5)?"right-line":"",(Math.floor(i/9)===2||Math.floor(i/9)===5)?"bottom-line":""].join(" ")} onClick={()=>setSelected(i)}>{v||<span className="cell-notes">{Array.from({length:9},(_,j)=><span key={j}>{game.notes[i]?.includes(j+1)?j+1:""}</span>)}</span>}</button>
               })}
-            </div>:<div className="puzzle-board" style={{gridTemplateColumns:`repeat(${game.size},1fr)`}} aria-label="Puzzle tahtası">
+            </div>:<div className="puzzle-board" style={{gridTemplateColumns:`repeat(${game.size},minmax(0,1fr))`,gridTemplateRows:`repeat(${game.size},minmax(0,1fr))`}} aria-label="Puzzle tahtası">
               {game.board.map((v,i)=><button key={i} draggable={!game.finished} onDragStart={e=>{drag.current=i;e.dataTransfer.setData("text/plain",String(i));e.dataTransfer.effectAllowed="move";setSelected(i)}} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const a=drag.current;if(a!==null&&a!==i)dispatch({type:"swap",a,b:i,actor:active});drag.current=null;setSelected(null)}} onDragEnd={()=>{drag.current=null;setSelected(null)}} className={`tile ${selected===i?"picked":""} ${v===i?"correct":""}`} aria-label={`Parça ${i+1}${v===i?", doğru yerde":""}`} style={{backgroundImage:"url("+PUZZLE+")",backgroundSize:`${game.size*100}% ${game.size*100}%`,backgroundPosition:`${v%game.size/(game.size-1)*100}% ${Math.floor(v/game.size)/(game.size-1)*100}%`}} onClick={()=>puzzleClick(i)}>{v===i&&<span className="tile-check"><Check size={12}/></span>}</button>)}
             </div>}
             {game.finished&&<div className="win-banner"><Sparkles size={22}/><div><b>Tebrikler!</b><span>Birlikte tamamladınız.</span></div><button onClick={()=>change(game.game)}>Tekrar oyna</button></div>}
@@ -224,14 +255,14 @@ export default function Home(){
             <div className="shared-message"><Users size={15}/>{room?"Ortak oyun tahtası.":"Sırayla aynı cihazda oynayın."}</div>
             {room?<button className="invite" onClick={copyInvite}><Copy size={16}/> Daveti kopyala</button>:<button className="invite" onClick={()=>{setModal("room");setErr("")}}><Link2 size={16}/> Ayrı cihazdan bağlan</button>}
           </section>
-          <section className="side-card progress-card"><div className="side-head"><h3>Oyun ilerlemesi</h3><b>{pct}%</b></div><div className="progress-track"><div style={{width:pct+"%"}}/></div><p>{complete} / {total} {game.game==="sudoku"?"doğru hücre":"doğru parça"}</p>{game.game==="puzzle"&&<button className="photo-preview" onClick={()=>setModal("preview")}><img src={PUZZLE} alt="Deniz manzaralı kafe puzzle resmi"/><span><ImageIcon size={16}/> Hedef resim</span></button>}</section>
+          <section className="side-card progress-card"><div className="side-head"><h3>Oyun ilerlemesi</h3><b>{pct}%</b></div><div className="progress-track"><div style={{width:pct+"%"}}/></div><p>{complete} / {total} {game.game==="sudoku"?"doğru hücre":"doğru parça"}</p>{game.game==="puzzle"&&<button className="photo-preview" onClick={()=>setModal("preview")}><img src={PUZZLE} alt={picture.alt}/><span><ImageIcon size={16}/> Hedef resim</span></button>}</section>
         </aside>
       </section>
       <footer>Hamza ve Berre</footer>
     </main>
     {msg&&<div role="status" className="toast"><Check size={18}/>{msg}</div>}
     {modal&&<div className="modal-overlay" onClick={()=>setModal(null)}><section className="modal" role="dialog" aria-modal="true" aria-label={modal==="room"?"Ortak oyun odası":"Puzzle resmi"} onClick={e=>e.stopPropagation()}><button className="close" onClick={()=>setModal(null)} aria-label="Kapat"><X size={22}/></button>
-      {modal==="preview"?<><h2>Hedef resim</h2><img className="full-preview" src={PUZZLE} alt="Deniz kenarında çiçekli bir kafe ve iki kahve"/><button className="primary" onClick={()=>setModal(null)}>Oyuna dön</button></>:<>
+      {modal==="preview"?<><h2>Hedef resim</h2><img className="full-preview" src={PUZZLE} alt={picture.alt}/><button className="primary" onClick={()=>setModal(null)}>Oyuna dön</button></>:<>
       <div className="modal-icon"><Users size={24}/></div><h2>Birlikte oyna</h2>
       {room?<><p>Oda kodunuz</p><div className="room-code">{room.code}</div><p className="modal-copy">Davet bağlantısını diğer oyuncuya gönder.</p><button className="primary" onClick={copyInvite}><Copy size={17}/> Daveti kopyala</button><button className="secondary" onClick={()=>{const next=room.actor==="hamza"?"berre":"hamza";updateRoom({...room,actor:next});setActor(next);toast(playerName(next)+" olarak oynuyorsun.")}}>Oyuncuyu değiştir</button><button className="leave" onClick={leave}>Odadan ayrıl</button></>:<><p>Ayrı cihazlardan aynı bulmacayı çözmek için bir oda oluştur veya mevcut odaya katıl.</p><label>Kim olarak oynayacaksın?</label><div className="actor-select">{(["hamza","berre"] as Player[]).map(p=><button key={p} className={actor===p?"actor-chosen":""} onClick={()=>setActor(p)}><span className={"mini "+p}>{avatar(p)}</span>{playerName(p)}</button>)}</div><button className="primary" onClick={()=>roomRequest(true)} disabled={busy}><Users size={18}/> Yeni oda oluştur</button><div className="or"><span/>veya<span/></div><label>Oda kodu</label><div className="join-row"><input aria-label="Oda kodu" value={code} onChange={e=>setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8))} placeholder="Örn. A1B2C3D4" maxLength={8}/><button className="secondary" onClick={()=>roomRequest(false)} disabled={busy}>Katıl</button></div>{err&&<p className="error" role="alert">{err}</p>}<p className="small-help">Aynı cihazda oynuyorsanız oda açmanız gerekmez.</p></>}
       </>}
