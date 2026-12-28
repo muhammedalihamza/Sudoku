@@ -1,4 +1,4 @@
-# Berre & Ben — Oyun Köşemiz
+# Hamza ve Berre — Sudoku ve Puzzle
 
 Sudoku ve resimli puzzle, üç zorluk seviyesi, ipuçları, sıra bazlı oyun ve ortak oda.
 
